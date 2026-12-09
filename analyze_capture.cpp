@@ -1,6 +1,3 @@
-// LAN Monitor - chuyen doi Npcap sang WinDivert 2.2.2-A
-// Network layer: goi IP; khong co Ethernet frame/ARP. SNIFF: chi quan sat.
-
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -266,6 +263,7 @@ string ipv6Text(const unsigned char* p) {
         out << hex << nouppercase;
         for (int i = 0; i < 8; ++i) {
             if (i) out << ':';
+     
             out << groups[i];
         }
         return out.str();

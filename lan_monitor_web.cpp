@@ -61,11 +61,18 @@ using namespace std;
 struct Packet {
     string time;
     string protocol;
+    string scope; // "LAN" hoac "Internet"
     string src;
     string dst;
     string sport;
     string dport;
     unsigned long length = 0;
+};
+
+struct TrafficStat {
+    unsigned long long packets = 0;
+    unsigned long long bytes = 0;
+    bool isLan = false;
 };
 
 struct Adapter {
@@ -95,8 +102,15 @@ atomic<bool> stopCapture(false);
 
 unsigned long long totalPackets = 0;
 unsigned long long totalBytes = 0;
+unsigned long long lanPackets = 0;
+unsigned long long lanBytes = 0;
+unsigned long long internetPackets = 0;
+unsigned long long internetBytes = 0;
 unsigned long long pps = 0;
 unsigned long long bps = 0;
+
+unordered_map<string, TrafficStat> ipStats;
+unordered_map<UINT, TrafficStat> portStats;
 
 thread captureThread;
 HANDLE wdHandle = INVALID_HANDLE_VALUE;
@@ -234,7 +248,77 @@ string wideToUtf8(const wchar_t* value) {
 // PHAN TICH GOI TIN NETWORK LAYER (WINDIVERT)
 // ============================================================
 
-void storePacket(const Packet& p) {
+bool isLanIPv4Bytes(const UINT8* b) {
+    if (!b) return false;
+    // 10.0.0.0/8
+    if (b[0] == 10) return true;
+    // 172.16.0.0/12
+    if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+    // 192.168.0.0/16
+    if (b[0] == 192 && b[1] == 168) return true;
+    // 127.0.0.0/8 (Loopback)
+    if (b[0] == 127) return true;
+    // 169.254.0.0/16 (Link-local)
+    if (b[0] == 169 && b[1] == 254) return true;
+    // Multicast / Broadcast (224.0.0.0/4 & 255.255.255.255)
+    if (b[0] >= 224) return true;
+    return false;
+}
+
+string serviceNameForPort(UINT port) {
+    switch (port) {
+        case 20:
+        case 21:   return "FTP";
+        case 22:   return "SSH";
+        case 23:   return "Telnet";
+        case 25:   return "SMTP";
+        case 53:   return "DNS";
+        case 67:
+        case 68:   return "DHCP";
+        case 80:   return "HTTP";
+        case 110:  return "POP3";
+        case 123:  return "NTP";
+        case 137:
+        case 138:
+        case 139:  return "NetBIOS";
+        case 143:  return "IMAP";
+        case 161:  return "SNMP";
+        case 443:  return "HTTPS";
+        case 445:  return "SMB (LAN Share)";
+        case 587:  return "SMTP (TLS)";
+        case 993:  return "IMAPS";
+        case 995:  return "POP3S";
+        case 1433: return "SQL Server";
+        case 1900: return "SSDP/UPnP";
+        case 3306: return "MySQL";
+        case 3389: return "RDP";
+        case 5353: return "mDNS";
+        case 5432: return "PostgreSQL";
+        case 8080: return "HTTP-Alt";
+        case 8443: return "HTTPS-Alt";
+        default:   return "Port " + to_string(port);
+    }
+}
+
+bool isServicePort(UINT port) {
+    if (port == 0) return false;
+    if (port <= 1024) return true;
+    switch (port) {
+        case 1433:
+        case 1900:
+        case 3306:
+        case 3389:
+        case 5353:
+        case 5432:
+        case 8080:
+        case 8443:
+            return true;
+        default:
+            return false;
+    }
+}
+
+void storePacket(const Packet& p, bool srcIsLan, bool dstIsLan, UINT servicePort) {
     lock_guard<mutex> lock(dataMutex);
 
     packets.push_back(p);
@@ -246,6 +330,33 @@ void storePacket(const Packet& p) {
     ++totalPackets;
     totalBytes += p.length;
     ++protocols[p.protocol];
+
+    if (p.scope == "LAN") {
+        ++lanPackets;
+        lanBytes += p.length;
+    } else {
+        ++internetPackets;
+        internetBytes += p.length;
+    }
+
+    if (p.src != "-") {
+        auto& st = ipStats[p.src];
+        st.packets += 1;
+        st.bytes += p.length;
+        st.isLan = srcIsLan;
+    }
+    if (p.dst != "-" && p.dst != p.src) {
+        auto& st = ipStats[p.dst];
+        st.packets += 1;
+        st.bytes += p.length;
+        st.isLan = dstIsLan;
+    }
+
+    if (servicePort > 0) {
+        auto& pst = portStats[servicePort];
+        pst.packets += 1;
+        pst.bytes += p.length;
+    }
 }
 
 void analyzePacket(const UINT8* data, UINT len) {
@@ -263,6 +374,7 @@ void analyzePacket(const UINT8* data, UINT len) {
     Packet p{};
     p.time = getTime();
     p.protocol = "Other";
+    p.scope = "Internet";
     p.src = "-";
     p.dst = "-";
     p.sport = "-";
@@ -274,6 +386,10 @@ void analyzePacket(const UINT8* data, UINT len) {
         return;
     }
 
+    bool srcIsLan = isLanIPv4Bytes(data + 12);
+    bool dstIsLan = isLanIPv4Bytes(data + 16);
+    p.scope = (srcIsLan && dstIsLan) ? "LAN" : "Internet";
+
     p.src = ip4str(data + 12);
     p.dst = ip4str(data + 16);
 
@@ -282,15 +398,20 @@ void analyzePacket(const UINT8* data, UINT len) {
 
     UINT frag = (static_cast<UINT>(data[6]) << 8) | static_cast<UINT>(data[7]);
     bool firstFragment = ((frag & 0x1FFF) == 0);
+    UINT servicePort = 0;
 
     if ((proto == 6 || proto == 17) && firstFragment && len >= ihl + 4) {
         UINT sport = (static_cast<UINT>(data[ihl]) << 8) | data[ihl + 1];
         UINT dport = (static_cast<UINT>(data[ihl + 2]) << 8) | data[ihl + 3];
         p.sport = to_string(sport);
         p.dport = to_string(dport);
+
+        if (isServicePort(dport)) servicePort = dport;
+        else if (isServicePort(sport)) servicePort = sport;
+        else servicePort = dport;
     }
 
-    storePacket(p);
+    storePacket(p, srcIsLan, dstIsLan, servicePort);
 }
 
 // ============================================================
@@ -555,8 +676,14 @@ bool startCapture(int selectedIndex) {
         lock_guard<mutex> lock(dataMutex);
         packets.clear();
         protocols.clear();
+        ipStats.clear();
+        portStats.clear();
         totalPackets = 0;
         totalBytes = 0;
+        lanPackets = 0;
+        lanBytes = 0;
+        internetPackets = 0;
+        internetBytes = 0;
         pps = 0;
         bps = 0;
         captureError.clear();
@@ -643,11 +770,29 @@ string adaptersJson() {
 string statusJson() {
     lock_guard<mutex> lock(dataMutex);
 
+    vector<pair<string, TrafficStat>> sortedIps(ipStats.begin(), ipStats.end());
+    sort(sortedIps.begin(), sortedIps.end(), [](const auto& a, const auto& b) {
+        if (a.second.bytes != b.second.bytes) return a.second.bytes > b.second.bytes;
+        return a.second.packets > b.second.packets;
+    });
+    if (sortedIps.size() > 10) sortedIps.resize(10);
+
+    vector<pair<UINT, TrafficStat>> sortedPorts(portStats.begin(), portStats.end());
+    sort(sortedPorts.begin(), sortedPorts.end(), [](const auto& a, const auto& b) {
+        if (a.second.bytes != b.second.bytes) return a.second.bytes > b.second.bytes;
+        return a.second.packets > b.second.packets;
+    });
+    if (sortedPorts.size() > 8) sortedPorts.resize(8);
+
     stringstream ss;
     ss << "{"
        << "\"capturing\":" << (capturing ? "true" : "false")
        << ",\"totalPackets\":" << totalPackets
        << ",\"totalBytes\":" << totalBytes
+       << ",\"lanPackets\":" << lanPackets
+       << ",\"lanBytes\":" << lanBytes
+       << ",\"internetPackets\":" << internetPackets
+       << ",\"internetBytes\":" << internetBytes
        << ",\"pps\":" << pps
        << ",\"bps\":" << bps
        << ",\"error\":\"" << escapeJson(captureError) << "\""
@@ -660,7 +805,30 @@ string statusJson() {
         ss << "\"" << escapeJson(item.first) << "\":" << item.second;
     }
 
-    ss << "}}";
+    ss << "},\"topIps\":[";
+    for (size_t i = 0; i < sortedIps.size(); ++i) {
+        if (i) ss << ",";
+        ss << "{"
+           << "\"ip\":\"" << escapeJson(sortedIps[i].first) << "\""
+           << ",\"scope\":\"" << (sortedIps[i].second.isLan ? "LAN" : "Internet") << "\""
+           << ",\"packets\":" << sortedIps[i].second.packets
+           << ",\"bytes\":" << sortedIps[i].second.bytes
+           << "}";
+    }
+
+    ss << "],\"topPorts\":[";
+    for (size_t i = 0; i < sortedPorts.size(); ++i) {
+        if (i) ss << ",";
+        UINT port = sortedPorts[i].first;
+        ss << "{"
+           << "\"port\":" << port
+           << ",\"service\":\"" << escapeJson(serviceNameForPort(port)) << "\""
+           << ",\"packets\":" << sortedPorts[i].second.packets
+           << ",\"bytes\":" << sortedPorts[i].second.bytes
+           << "}";
+    }
+
+    ss << "]}";
     return ss.str();
 }
 
@@ -677,6 +845,7 @@ string packetsJson() {
         ss << "{"
            << "\"time\":\"" << escapeJson(p.time) << "\""
            << ",\"protocol\":\"" << escapeJson(p.protocol) << "\""
+           << ",\"scope\":\"" << escapeJson(p.scope) << "\""
            << ",\"src\":\"" << escapeJson(p.src) << "\""
            << ",\"dst\":\"" << escapeJson(p.dst) << "\""
            << ",\"sport\":\"" << escapeJson(p.sport) << "\""
@@ -816,8 +985,14 @@ void handleClient(SOCKET client) {
             lock_guard<mutex> lock(dataMutex);
             packets.clear();
             protocols.clear();
+            ipStats.clear();
+            portStats.clear();
             totalPackets = 0;
             totalBytes = 0;
+            lanPackets = 0;
+            lanBytes = 0;
+            internetPackets = 0;
+            internetBytes = 0;
             pps = 0;
             bps = 0;
             captureError.clear();

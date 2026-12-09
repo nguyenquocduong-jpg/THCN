@@ -525,6 +525,45 @@
             min-width: 55px;
             flex-shrink: 0;
         }
+
+        .badge-lan {
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(49, 230, 162, 0.14);
+            color: var(--green);
+            border: 1px solid rgba(49, 230, 162, 0.35);
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .badge-wan {
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(167, 139, 250, 0.14);
+            color: var(--purple);
+            border: 1px solid rgba(167, 139, 250, 0.35);
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .scope-bar {
+            height: 10px;
+            border-radius: 999px;
+            background: #1c2a40;
+            overflow: hidden;
+            display: flex;
+            margin: 12px 0;
+        }
+
+        .scope-bar-lan {
+            background: linear-gradient(90deg, #12cfa0, #31e6a2);
+            transition: width .3s ease;
+        }
+
+        .scope-bar-wan {
+            background: linear-gradient(90deg, #7c3aed, #a78bfa);
+            transition: width .3s ease;
+        }
     </style>
 </head>
 
@@ -545,10 +584,10 @@
 
         <aside class="sidebar" id="sidebar">
             <div class="side-title">MONITORING</div>
-            <button class="nav active" data-page="overview" onclick="navigateTo('overview',this)">▦ Tổng quan</button>
+            <button class="nav active" data-page="devices" onclick="navigateTo('devices',this)">⌘ Thiết bị mạng</button>
+            <button class="nav" data-page="overview" onclick="navigateTo('overview',this)">▦ Tổng quan</button>
             <button class="nav" data-page="protocol" onclick="navigateTo('protocol',this)">◉ Phân tích giao
                 thức</button>
-            <button class="nav" data-page="devices" onclick="navigateTo('devices',this)">⌘ Thiết bị mạng</button>
             <button class="nav" data-page="packets" onclick="navigateTo('packets',this)">▤ Lịch sử gói tin</button>
 
             <div class="side-title">SYSTEM</div>
@@ -558,7 +597,7 @@
         <main>
 
             <!-- TỔNG QUAN -->
-            <section class="page active" id="page-overview">
+            <section class="page" id="page-overview">
                 <div class="page-title">Network Dashboard</div>
                 <div class="subtitle">Giám sát lưu lượng mạng theo thời gian thực</div>
 
@@ -580,6 +619,27 @@
                         <div class="card-value red" id="bps">0 bps</div>
                     </div>
                 </div>
+
+                <section class="panel" style="margin-top:18px">
+                    <div class="table-head" style="margin-bottom:8px">
+                        <h3 style="margin:0">◈ Phân loại lưu lượng: Nội bộ LAN vs Internet</h3>
+                        <span class="hint" id="scopeRatioText">0% LAN · 0% Internet</span>
+                    </div>
+                    <div class="scope-bar">
+                        <div class="scope-bar-lan" id="scopeBarLan" style="width:0%"></div>
+                        <div class="scope-bar-wan" id="scopeBarWan" style="width:0%"></div>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <small>Nội bộ LAN (192.168.x.x / 10.x.x.x / 172.16-31.x.x)</small>
+                            <strong class="green" id="lanSummary">0 gói (0 B)</strong>
+                        </div>
+                        <div class="info-item">
+                            <small>Internet (Public IP)</small>
+                            <strong class="purple" id="internetSummary">0 gói (0 B)</strong>
+                        </div>
+                    </div>
+                </section>
 
                 <section class="content-grid">
                     <div class="panel">
@@ -603,6 +663,7 @@
                                 <tr>
                                     <th>TIME</th>
                                     <th>PROTOCOL</th>
+                                    <th>PHẠM VI</th>
                                     <th>SOURCE</th>
                                     <th>DESTINATION</th>
                                     <th>LENGTH</th>
@@ -610,7 +671,7 @@
                             </thead>
                             <tbody id="overviewPackets">
                                 <tr>
-                                    <td colspan="5" class="empty">Chưa có dữ liệu</td>
+                                    <td colspan="6" class="empty">Chưa có dữ liệu</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -622,6 +683,27 @@
             <section class="page" id="page-protocol">
                 <div class="page-title">Phân tích giao thức</div>
                 <div class="subtitle">Thống kê các giao thức được bộ bắt gói tin nhận diện</div>
+
+                <section class="panel" style="margin-top:18px">
+                    <div class="table-head" style="margin-bottom:8px">
+                        <h3 style="margin:0">◈ Phân loại lưu lượng: Nội bộ LAN vs Internet</h3>
+                        <span class="hint" id="scopeRatioText">0% LAN · 0% Internet</span>
+                    </div>
+                    <div class="scope-bar">
+                        <div class="scope-bar-lan" id="scopeBarLan" style="width:0%"></div>
+                        <div class="scope-bar-wan" id="scopeBarWan" style="width:0%"></div>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <small>Nội bộ LAN (192.168.x.x / 10.x.x.x / 172.16-31.x.x)</small>
+                            <strong class="green" id="lanSummary">0 gói (0 B)</strong>
+                        </div>
+                        <div class="info-item">
+                            <small>Internet (Public IP)</small>
+                            <strong class="purple" id="internetSummary">0 gói (0 B)</strong>
+                        </div>
+                    </div>
+                </section>
 
                 <section class="content-grid">
                     <div class="panel">
@@ -659,10 +741,53 @@
                         </table>
                     </div>
                 </section>
+
+                <section class="content-grid">
+                    <div class="panel">
+                        <h3>◈ Top 10 Địa chỉ IP tiêu thụ băng thông</h3>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ĐỊA CHỈ IP</th>
+                                        <th>PHẠM VI</th>
+                                        <th>SỐ GÓI TIN</th>
+                                        <th>DUNG LƯỢNG</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topIpTable">
+                                    <tr>
+                                        <td colspan="4" class="empty">Đang chờ dữ liệu</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <h3>◈ Top Dịch vụ / Cổng mạng (Ports)</h3>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>PORT</th>
+                                        <th>DỊCH VỤ</th>
+                                        <th>SỐ GÓI TIN</th>
+                                        <th>DUNG LƯỢNG</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topPortTable">
+                                    <tr>
+                                        <td colspan="4" class="empty">Đang chờ dữ liệu</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
             </section>
 
             <!-- THIẾT BỊ MẠNG -->
-            <section class="page" id="page-devices">
+            <section class="page active" id="page-devices">
                 <div class="page-title">Thiết bị mạng</div>
                 <div class="subtitle">Chọn card mạng để bắt đầu hoặc dừng giám sát</div>
 
@@ -708,6 +833,11 @@
                             <select id="protocolFilter" onchange="renderPackets()">
                                 <option value="">Tất cả giao thức</option>
                             </select>
+                            <select id="scopeFilter" onchange="renderPackets(); renderOverviewPackets();" style="border-color:#1d5065">
+                                <option value="">Tất cả phạm vi (LAN & Internet)</option>
+                                <option value="LAN">Chỉ nội bộ LAN</option>
+                                <option value="Internet">Chỉ Internet</option>
+                            </select>
                             <select id="ipVersionFilter" onchange="renderPackets(); renderOverviewPackets();" style="border-color:#1d5065">
                                 <option value="ipv4" selected>Chỉ IPv4 (Chuẩn LAN 192.168.x.x)</option>
                                 <option value="all">Tất cả (Cả IPv4 & IPv6)</option>
@@ -723,6 +853,7 @@
                                 <tr>
                                     <th>TIME</th>
                                     <th>PROTOCOL</th>
+                                    <th>PHẠM VI</th>
                                     <th>SOURCE</th>
                                     <th>DESTINATION</th>
                                     <th>LENGTH</th>
@@ -730,7 +861,7 @@
                             </thead>
                             <tbody id="packetTable">
                                 <tr>
-                                    <td colspan="5" class="empty">Chưa có dữ liệu gói tin</td>
+                                    <td colspan="6" class="empty">Chưa có dữ liệu gói tin</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1219,6 +1350,14 @@
             return `<div class="ip-wrapper">${ipSpan}${portSpan}</div>`;
         }
 
+        function makeScopeBadge(scope) {
+            const badge = document.createElement("span");
+            const isLan = scope === "LAN";
+            badge.className = isLan ? "badge-lan" : "badge-wan";
+            badge.textContent = isLan ? "LAN" : "Internet";
+            return badge;
+        }
+
         function makePacketRow(packet) {
             const row = document.createElement("tr");
 
@@ -1235,17 +1374,22 @@
             cProto.appendChild(tag);
             row.appendChild(cProto);
 
-            // 2: SOURCE (Dễ đọc hơn: phân biệt v4/v6, gắn port, font monospace)
+            // 2: SCOPE (LAN / Internet)
+            const cScope = document.createElement("td");
+            cScope.appendChild(makeScopeBadge(packet.scope || "Internet"));
+            row.appendChild(cScope);
+
+            // 3: SOURCE (Dễ đọc hơn: phân biệt v4/v6, gắn port, font monospace)
             const cSrc = document.createElement("td");
             cSrc.innerHTML = formatEndpointHtml(packet.src, packet.sport);
             row.appendChild(cSrc);
 
-            // 3: DESTINATION (Dễ đọc hơn: phân biệt v4/v6, gắn port, font monospace)
+            // 4: DESTINATION (Dễ đọc hơn: phân biệt v4/v6, gắn port, font monospace)
             const cDst = document.createElement("td");
             cDst.innerHTML = formatEndpointHtml(packet.dst, packet.dport);
             row.appendChild(cDst);
 
-            // 4: LENGTH
+            // 5: LENGTH
             const cLen = document.createElement("td");
             cLen.textContent = formatBytes(packet.length || 0);
             row.appendChild(cLen);
@@ -1258,14 +1402,19 @@
             tbody.replaceChildren();
 
             const ipVer = $("ipVersionFilter") ? $("ipVersionFilter").value : "ipv4";
-            const filteredPackets = ipVer === "ipv4"
-                ? packets.filter(p => !((p.src && p.src.includes(":")) || (p.dst && p.dst.includes(":"))))
-                : (ipVer === "ipv6" ? packets.filter(p => (p.src && p.src.includes(":")) || (p.dst && p.dst.includes(":"))) : packets);
+            const scopeFilter = $("scopeFilter") ? $("scopeFilter").value : "";
+            const filteredPackets = packets.filter(p => {
+                const isV6 = (p.src && p.src.includes(":")) || (p.dst && p.dst.includes(":"));
+                if (ipVer === "ipv4" && isV6) return false;
+                if (ipVer === "ipv6" && !isV6) return false;
+                if (scopeFilter && (p.scope || "Internet") !== scopeFilter) return false;
+                return true;
+            });
 
             if (!filteredPackets.length) {
                 const row = tbody.insertRow();
                 const cell = row.insertCell();
-                cell.colSpan = 5;
+                cell.colSpan = 6;
                 cell.className = "empty";
                 cell.textContent = "Chưa có dữ liệu gói tin";
                 return;
@@ -1284,18 +1433,21 @@
 
             const keyword = $("searchInput").value.trim().toLowerCase();
             const protocol = $("protocolFilter").value;
+            const scopeFilter = $("scopeFilter") ? $("scopeFilter").value : "";
             const ipVer = $("ipVersionFilter") ? $("ipVersionFilter").value : "ipv4";
             const maxRows = Number($("maxRows").value) || 100;
 
             const filtered = packetViewCleared ? [] : packets.filter(packet => {
                 const isV6 = (packet.src && packet.src.includes(":")) || (packet.dst && packet.dst.includes(":"));
+                const scope = packet.scope || "Internet";
 
                 // Loc che do IPv4 (Mang LAN) vs IPv6
                 if (ipVer === "ipv4" && isV6) return false;
                 if (ipVer === "ipv6" && !isV6) return false;
+                if (scopeFilter && scope !== scopeFilter) return false;
 
                 const text = [
-                    packet.time, packet.protocol, packet.src, packet.dst,
+                    packet.time, packet.protocol, scope, packet.src, packet.dst,
                     packet.sport, packet.dport, packet.length,
                     isV6 ? "ipv6 v6" : "ipv4 v4 lan"
                 ].join(" ").toLowerCase();
@@ -1314,7 +1466,7 @@
             if (!filtered.length) {
                 const row = tbody.insertRow();
                 const cell = row.insertCell();
-                cell.colSpan = 5;
+                cell.colSpan = 6;
                 cell.className = "empty";
                 cell.textContent = "Không có gói tin phù hợp";
             }
@@ -1363,6 +1515,8 @@
             $("deviceBytes").textContent = "0 B";
             $("protocolKinds").textContent = "0";
             $("protocolTotal").textContent = "0";
+            updateScopeStats(0, 0, 0, 0);
+            updateTopTables([], []);
 
             if (trafficChart) {
                 trafficChart.data.labels = [];
@@ -1409,10 +1563,11 @@
                 return;
             }
 
-            const headers = ["TIME", "PROTOCOL", "SOURCE", "DESTINATION", "LENGTH"];
+            const headers = ["TIME", "PROTOCOL", "SCOPE", "SOURCE", "DESTINATION", "LENGTH"];
             const rows = filtered.map(packet => [
                 packet.time || "",
                 packet.protocol || "",
+                packet.scope || "Internet",
                 packet.src || "",
                 packet.dst || "",
                 packet.length || 0
@@ -1434,6 +1589,77 @@
             link.click();
 
             URL.revokeObjectURL(url);
+        }
+
+        function updateScopeStats(lanPkts, lanBytes, inetPkts, inetBytes) {
+            const totalPkts = (Number(lanPkts) || 0) + (Number(inetPkts) || 0);
+            const lanPct = totalPkts ? (lanPkts / totalPkts * 100).toFixed(1) : "0.0";
+            const inetPct = totalPkts ? (inetPkts / totalPkts * 100).toFixed(1) : "0.0";
+
+            if ($("scopeRatioText")) {
+                $("scopeRatioText").textContent = `${lanPct}% LAN · ${inetPct}% Internet`;
+            }
+            if ($("scopeBarLan")) $("scopeBarLan").style.width = `${lanPct}%`;
+            if ($("scopeBarWan")) $("scopeBarWan").style.width = `${inetPct}%`;
+            if ($("lanSummary")) {
+                $("lanSummary").textContent = `${Number(lanPkts).toLocaleString("vi-VN")} gói (${formatBytes(lanBytes)})`;
+            }
+            if ($("internetSummary")) {
+                $("internetSummary").textContent = `${Number(inetPkts).toLocaleString("vi-VN")} gói (${formatBytes(inetBytes)})`;
+            }
+        }
+
+        function updateTopTables(topIps, topPorts) {
+            const ipBody = $("topIpTable");
+            if (ipBody) {
+                ipBody.replaceChildren();
+                if (!Array.isArray(topIps) || !topIps.length) {
+                    const r = ipBody.insertRow();
+                    const c = r.insertCell();
+                    c.colSpan = 4;
+                    c.className = "empty";
+                    c.textContent = "Chưa có dữ liệu IP";
+                } else {
+                    topIps.forEach(item => {
+                        const r = ipBody.insertRow();
+                        const cIp = r.insertCell();
+                        cIp.style.fontFamily = 'Consolas, "Courier New", monospace';
+                        cIp.style.fontWeight = "600";
+                        cIp.textContent = item.ip || "-";
+
+                        const cScope = r.insertCell();
+                        cScope.appendChild(makeScopeBadge(item.scope || "Internet"));
+
+                        r.insertCell().textContent = Number(item.packets || 0).toLocaleString("vi-VN");
+                        r.insertCell().textContent = formatBytes(item.bytes || 0);
+                    });
+                }
+            }
+
+            const portBody = $("topPortTable");
+            if (portBody) {
+                portBody.replaceChildren();
+                if (!Array.isArray(topPorts) || !topPorts.length) {
+                    const r = portBody.insertRow();
+                    const c = r.insertCell();
+                    c.colSpan = 4;
+                    c.className = "empty";
+                    c.textContent = "Chưa có dữ liệu cổng dịch vụ";
+                } else {
+                    topPorts.forEach(item => {
+                        const r = portBody.insertRow();
+                        const cPort = r.insertCell();
+                        const portTag = document.createElement("span");
+                        portTag.className = "tag";
+                        portTag.textContent = ":" + (item.port || 0);
+                        cPort.appendChild(portTag);
+
+                        r.insertCell().textContent = item.service || "-";
+                        r.insertCell().textContent = Number(item.packets || 0).toLocaleString("vi-VN");
+                        r.insertCell().textContent = formatBytes(item.bytes || 0);
+                    });
+                }
+            }
         }
 
         async function updateDashboard() {
@@ -1477,6 +1703,13 @@
 
                 updateTraffic(data.bps || 0);
                 updateProtocols(data.protocols || {});
+                updateScopeStats(
+                    data.lanPackets || 0,
+                    data.lanBytes || 0,
+                    data.internetPackets || 0,
+                    data.internetBytes || 0
+                );
+                updateTopTables(data.topIps || [], data.topPorts || []);
                 await loadPackets();
 
             } catch (error) {
